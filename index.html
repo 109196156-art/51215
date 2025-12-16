@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>寶可夢對戰遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: manipulation;
+        }
+        .battle-scene {
+            background-image: url('https://raw.githubusercontent.com/Gemini-Examples/pokemon-game/main/background.png');
+            background-size: cover;
+            background-position: center;
+            image-rendering: pixelated;
+        }
+        .pokemon-sprite {
+            image-rendering: pixelated;
+            transform: scale(1.5);
+            transition: transform 0.2s ease-in-out, filter 0.2s;
+            filter: drop-shadow(2px 4px 6px black);
+        }
+        .pokemon-sprite.attack {
+            transform: scale(1.6) translate(-10px, -5px);
+        }
+        .pokemon-sprite.hit {
+            animation: hit-animation 0.3s ease-in-out;
+        }
+        .pokemon-sprite.buff {
+            animation: buff-animation 1s ease-in-out;
+        }
+        .pokemon-sprite.debuff {
+            animation: debuff-animation 1s ease-in-out;
+        }
+        .pokemon-sprite.ability-activate {
+            animation: ability-pulse 0.8s ease-in-out;
+        }
+        @keyframes hit-animation {
+            0% { opacity: 1; transform: scale(1.5) translateX(0); }
+            25% { opacity: 0.5; transform: scale(1.5) translateX(-5px); }
+            50% { opacity: 1; transform: scale(1.5) translateX(5px); }
+            75% { opacity: 0.5; transform: scale(1.5) translateX(-5px); }
+            100% { opacity: 1; transform: scale(1.5) translateX(0); }
+        }
+        @keyframes buff-animation {
+            0% { filter: drop-shadow(2px 4px 6px black) sepia(0) saturate(1); transform: scale(1.5); }
+            50% { filter: drop-shadow(2px 4px 6px black) sepia(1) saturate(5) hue-rotate(90deg); transform: scale(1.6); }
+            100% { filter: drop-shadow(2px 4px 6px black) sepia(0) saturate(1); transform: scale(1.5); }
+        }
+        @keyframes debuff-animation {
+            0% { filter: drop-shadow(2px 4px 6px black) brightness(1); transform: scale(1.5); }
+            50% { filter: drop-shadow(2px 4px 6px black) brightness(0.5) hue-rotate(240deg); transform: scale(1.4); }
+            100% { filter: drop-shadow(2px 4px 6px black) brightness(1); transform: scale(1.5); }
+        }
+        @keyframes ability-pulse {
+            0% { filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0)); }
+            50% { filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.9)); transform: scale(1.55); }
+            100% { filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0)); }
+        }
+        .pokemon-sprite.raging {
+            animation: rage-pulse 1s infinite;
+        }
+        @keyframes rage-pulse {
+            0% { filter: drop-shadow(2px 4px 6px black) drop-shadow(0 0 0 rgba(255, 0, 0, 0.7)); }
+            50% { filter: drop-shadow(2px 4px 6px black) drop-shadow(0 0 15px rgba(255, 0, 0, 0.9)); }
+            100% { filter: drop-shadow(2px 4px 6px black) drop-shadow(0 0 0 rgba(255, 0, 0, 0.7)); }
+        }
+        .hp-bar-inner {
+            transition: width 0.5s ease-in-out;
+        }
+        .hp-high { background-color: #22c55e; }
+        .hp-medium { background-color: #f59e0b; }
+        .hp-low { background-color: #ef4444; }
+        .backdrop-blur-sm {
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+        }
+        /* 屬性顏色樣式 */
+        .type-normal { background-color: #A8A77A; border-color: #6D6D4E; color: white; }
+        .type-fire { background-color: #EE8130; border-color: #9C531F; color: white; }
+        .type-water { background-color: #6390F0; border-color: #445E9C; color: white; }
+        .type-electric { background-color: #F7D02C; border-color: #A1871F; color: black; }
+        .type-grass { background-color: #7AC74C; border-color: #4E8234; color: white; }
+        .type-ice { background-color: #96D9D6; border-color: #638D8D; color: black; }
+        .type-fighting { background-color: #C22E28; border-color: #7D1F1A; color: white; }
+        .type-poison { background-color: #A33EA1; border-color: #682A68; color: white; }
+        .type-ground { background-color: #E2BF65; border-color: #927D44; color: black; }
+        .type-flying { background-color: #A98FF3; border-color: #6D5E9C; color: white; }
+        .type-psychic { background-color: #F95587; border-color: #A13959; color: white; }
+        .type-bug { background-color: #A6B91A; border-color: #6D7A15; color: white; }
+        .type-rock { background-color: #B6A136; border-color: #786824; color: white; }
+        .type-ghost { background-color: #735797; border-color: #493963; color: white; }
+        .type-dragon { background-color: #6F35FC; border-color: #4924A1; color: white; }
+        .type-dark { background-color: #705746; border-color: #49392F; color: white; }
+        .type-steel { background-color: #B7B7CE; border-color: #787887; color: black; }
+        .type-fairy { background-color: #D685AD; border-color: #9B6470; color: white; }
+        
+        .move-btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(0.8); }
+        .move-btn { text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+
+        .cat-badge { font-size: 0.65rem; padding: 1px 4px; border-radius: 4px; color: white; margin-left: 4px; }
+        .cat-physical { background-color: #C92112; }
+        .cat-special { background-color: #223743; }
+        .cat-status { background-color: #8C888C; }
+        
+        .ability-tag {
+            font-size: 0.7rem;
+            background-color: #4a5568;
+            color: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 2px;
+            border: 1px solid #718096;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="w-full max-w-4xl mx-auto bg-gray-800 rounded-2xl shadow-2xl overflow-hidden border-4 border-gray-600">
+        <!-- 遊戲主畫面 -->
+        <div id="battle-screen" class="hidden">
+            <!-- 對戰場景 -->
+            <div class="battle-scene relative h-64 md:h-80 border-b-8 border-gray-600">
+                <div id="wins-tracker" class="absolute top-4 left-4 bg-yellow-500 text-gray-900 font-bold px-4 py-2 rounded-lg shadow-lg z-10 border-2 border-yellow-600">
+                    勝利: 0
+                </div>
+                <!-- 敵方資訊 -->
+                <div class="absolute top-4 right-4 md:top-8 md:right-12 text-right">
+                    <div id="enemy-pokemon" class="relative z-0">
+                        <img id="enemy-sprite" src="" alt="敵方寶可夢" class="pokemon-sprite h-24 w-24 md:h-32 md:w-32 mx-auto">
+                    </div>
+                    <div class="bg-gray-700 bg-opacity-90 rounded-lg p-2 mt-2 inline-block shadow-lg border border-gray-600 min-w-[180px]">
+                        <div class="flex flex-col items-end">
+                            <div class="flex justify-between items-center text-white font-bold gap-2 w-full">
+                                <span id="enemy-name" class="text-lg"></span>
+                                <div id="enemy-types" class="flex gap-1"></div>
+                            </div>
+                            <div id="enemy-ability" class="ability-tag hidden">特性</div>
+                        </div>
+                        <div class="w-48 bg-gray-900 rounded-full h-4 mt-2 border-2 border-gray-500">
+                            <div id="enemy-hp-bar" class="hp-bar-inner hp-high h-full rounded-full"></div>
+                        </div>
+                        <div id="enemy-stats" class="text-xs text-right text-yellow-300 mt-1 h-4"></div>
+                    </div>
+                </div>
+                <!-- 玩家資訊 -->
+                <div class="absolute bottom-4 left-4 md:bottom-8 md:left-12">
+                    <div id="player-pokemon" class="relative z-10">
+                        <img id="player-sprite" src="" alt="玩家寶可夢" class="pokemon-sprite h-28 w-28 md:h-36 md:w-36 mx-auto">
+                    </div>
+                     <div class="bg-gray-700 bg-opacity-90 rounded-lg p-2 mt-2 inline-block shadow-lg border border-gray-600 min-w-[180px]">
+                        <div class="flex flex-col items-start">
+                             <div class="flex justify-between items-center text-white font-bold gap-2 w-full">
+                                <span id="player-name" class="text-lg"></span>
+                                <div id="player-types" class="flex gap-1"></div>
+                            </div>
+                            <div id="player-ability" class="ability-tag hidden">特性</div>
+                        </div>
+                        <div class="w-48 bg-gray-900 rounded-full h-4 mt-2 border-2 border-gray-500">
+                             <div id="player-hp-bar" class="hp-bar-inner hp-high h-full rounded-full"></div>
+                        </div>
+                         <div class="flex justify-between mt-1 w-48">
+                             <div id="player-stats" class="text-xs text-yellow-300 h-4"></div>
+                             <div id="player-hp-text" class="text-right text-white font-semibold text-sm">100 / 100</div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 bg-gray-700 h-44">
+                <div id="message-log" class="p-4 text-white text-lg font-bold flex items-center justify-center border-r-8 border-gray-600 text-center leading-relaxed">
+                    等待您的指令！
+                </div>
+                <div id="moves-grid" class="grid grid-cols-2 gap-2 p-2">
+                    <!-- 動態生成招式按鈕 -->
+                </div>
+            </div>
+        </div>
+        
+        <div id="start-screen" class="p-8 text-center text-white">
+            <h1 class="text-4xl font-black mb-4 text-yellow-400 drop-shadow-md">寶可夢對戰！</h1>
+            <p class="text-xl mb-4">選擇你的第一隻寶可夢夥伴：</p>
+            
+            <button id="refresh-button" class="mb-6 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition duration-200 flex items-center justify-center mx-auto gap-2 border-2 border-green-500">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+                刷新選擇
+            </button>
+
+            <div id="pokemon-selection" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <!-- 寶可夢選項 -->
+            </div>
+        </div>
+
+        <div id="end-screen" class="hidden absolute inset-0 bg-gray-900 bg-opacity-90 backdrop-blur-sm flex flex-col items-center justify-center text-center p-8 z-20">
+            <h2 id="end-message" class="text-5xl font-black text-white mb-6 drop-shadow-lg"></h2>
+            <button id="restart-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-10 rounded-lg shadow-lg text-2xl transition duration-200 border-2 border-blue-400">重新開始</button>
+        </div>
+    </div>
+
+    <script>
+        const battleScreen = document.getElementById('battle-screen');
+        const startScreen = document.getElementById('start-screen');
+        const endScreen = document.getElementById('end-screen');
+        const pokemonSelection = document.getElementById('pokemon-selection');
+        const messageLog = document.getElementById('message-log');
+        const movesGrid = document.getElementById('moves-grid');
+        const endMessage = document.getElementById('end-message');
+        const restartButton = document.getElementById('restart-button');
+        const refreshButton = document.getElementById('refresh-button');
+        const winsTracker = document.getElementById('wins-tracker');
+        const playerNameEl = document.getElementById('player-name');
+        const playerHpBar = document.getElementById('player-hp-bar');
+        const playerHpText = document.getElementById('player-hp-text');
+        const playerSprite = document.getElementById('player-sprite');
+        const playerTypesEl = document.getElementById('player-types');
+        const playerStatsEl = document.getElementById('player-stats');
+        const playerAbilityEl = document.getElementById('player-ability');
+        
+        const enemyNameEl = document.getElementById('enemy-name');
+        const enemyHpBar = document.getElementById('enemy-hp-bar');
+        const enemySprite = document.getElementById('enemy-sprite');
+        const enemyTypesEl = document.getElementById('enemy-types');
+        const enemyStatsEl = document.getElementById('enemy-stats');
+        const enemyAbilityEl = document.getElementById('enemy-ability');
+
+        const POKEMON_COUNT = 151; 
+        const SELECTION_COUNT = 8;
+        const pokemonDataCache = new Map();
+        const moveDataCache = new Map();
+
+        let playerPokemon;
+        let enemyPokemon;
+        let isPlayerTurn = true;
+        let wins = 0;
+        let typingInterval;
+
+        // 特性資料庫 (簡化版)
+        const ABILITY_DEX = {
+            'overgrow': { name: '茂盛', type: 'pinch_boost', elem: 'grass', desc: 'HP低時草屬性招式威力提升' },
+            'blaze': { name: '猛火', type: 'pinch_boost', elem: 'fire', desc: 'HP低時火屬性招式威力提升' },
+            'torrent': { name: '激流', type: 'pinch_boost', elem: 'water', desc: 'HP低時水屬性招式威力提升' },
+            'swarm': { name: '蟲之預感', type: 'pinch_boost', elem: 'bug', desc: 'HP低時蟲屬性招式威力提升' },
+            'intimidate': { name: '威嚇', type: 'on_entry', effect: 'lower_attack', desc: '出場時降低對手攻擊' },
+            'levitate': { name: '飄浮', type: 'immunity', elem: 'ground', desc: '不會受到地面屬性招式攻擊' },
+            'flash-fire': { name: '引火', type: 'immunity_buff', elem: 'fire', stat: 'attack', desc: '受到火屬性攻擊無效並提升攻擊' },
+            'static': { name: '靜電', type: 'on_hit', effect: 'lower_speed', desc: '受到接觸攻擊時可能降低對手速度' }, // 簡化為降速
+            'effect-spore': { name: '孢子', type: 'on_hit', effect: 'lower_attack', desc: '受到接觸攻擊時可能降低對手攻擊' }, // 簡化為降攻
+            'keen-eye': { name: '銳利目光', type: 'passive', desc: '命中率不會被降低' },
+            'guts': { name: '毅力', type: 'passive_buff', desc: '攻擊力提升' }, // 簡化為常駐攻擊加成
+            'pressure': { name: '壓迫感', type: 'passive', desc: '給對手施加壓力' }
+        };
+
+        const TYPE_CHART = {
+            normal: { weak: ['fighting'], resist: [], immune: ['ghost'] },
+            fire: { weak: ['water', 'ground', 'rock'], resist: ['fire', 'grass', 'ice', 'bug', 'steel', 'fairy'], immune: [] },
+            water: { weak: ['electric', 'grass'], resist: ['fire', 'water', 'ice', 'steel'], immune: [] },
+            grass: { weak: ['fire', 'ice', 'poison', 'flying', 'bug'], resist: ['water', 'electric', 'grass', 'ground'], immune: [] },
+            electric: { weak: ['ground'], resist: ['electric', 'flying', 'steel'], immune: [] },
+            ice: { weak: ['fire', 'fighting', 'rock', 'steel'], resist: ['ice'], immune: [] },
+            fighting: { weak: ['flying', 'psychic', 'fairy'], resist: ['bug', 'rock', 'dark'], immune: [] },
+            poison: { weak: ['ground', 'psychic'], resist: ['grass', 'fighting', 'poison', 'bug', 'fairy'], immune: [] },
+            ground: { weak: ['water', 'grass', 'ice'], resist: ['poison', 'rock'], immune: ['electric'] },
+            flying: { weak: ['electric', 'ice', 'rock'], resist: ['grass', 'fighting', 'bug'], immune: ['ground'] },
+            psychic: { weak: ['bug', 'ghost', 'dark'], resist: ['fighting', 'psychic'], immune: [] },
+            bug: { weak: ['fire', 'flying', 'rock'], resist: ['grass', 'fighting', 'ground'], immune: [] },
+            rock: { weak: ['water', 'grass', 'fighting', 'ground', 'steel'], resist: ['normal', 'fire', 'poison', 'flying'], immune: [] },
+            ghost: { weak: ['ghost', 'dark'], resist: ['poison', 'bug'], immune: ['normal', 'fighting'] },
+            dragon: { weak: ['ice', 'dragon', 'fairy'], resist: ['fire', 'water', 'electric', 'grass'], immune: [] },
+            steel: { weak: ['fire', 'fighting', 'ground'], resist: ['normal', 'grass', 'ice', 'flying', 'psychic', 'bug', 'rock', 'dragon', 'steel', 'fairy'], immune: ['poison'] },
+            dark: { weak: ['fighting', 'bug', 'fairy'], resist: ['ghost', 'dark'], immune: ['psychic'] },
+            fairy: { weak: ['poison', 'steel'], resist: ['fighting', 'bug', 'dark'], immune: ['dragon'] }
+        };
+
+        const TYPE_NAMES_ZH = {
+            normal: '一般', fire: '火', water: '水', grass: '草', electric: '電',
+            ice: '冰', fighting: '格鬥', poison: '毒', ground: '地面', flying: '飛行',
+            psychic: '超能', bug: '蟲', rock: '岩石', ghost: '幽靈', dragon: '龍',
+            steel: '鋼', dark: '惡', fairy: '妖精'
+        };
+
+        async function fetchAndProcessPokemon(pokemonId) {
+            if (pokemonDataCache.has(pokemonId)) return pokemonDataCache.get(pokemonId);
+             try {
+                const [pokemonRes, speciesRes] = await Promise.all([
+                    fetch(`https://pokeapi.co/api/v2/pokemon/${pokemonId}`),
+                    fetch(`https://pokeapi.co/api/v2/pokemon-species/${pokemonId}`)
+                ]);
+
+                if (!pokemonRes.ok || !speciesRes.ok) throw new Error(`無法載入寶可夢資料 ID: ${pokemonId}`);
+
+                const pokemonData = await pokemonRes.json();
+                const speciesData = await speciesRes.json();
+
+                const zhNameEntry = speciesData.names.find(n => n.language.name === 'zh-Hant');
+                const name = zhNameEntry ? zhNameEntry.name : pokemonData.name;
+
+                const hpStat = pokemonData.stats.find(s => s.stat.name === 'hp').base_stat;
+                const maxHp = Math.floor(hpStat * 2.2 + 80);
+
+                const types = pokemonData.types.map(t => t.type.name);
+
+                // 處理特性
+                let abilityData = { name: '無特性', id: null };
+                if (pokemonData.abilities.length > 0) {
+                    // 優先選隱藏特性以外的，或者隨機選一個
+                    const abilityInfo = pokemonData.abilities[0].ability;
+                    const abilityName = abilityInfo.name;
+                    if (ABILITY_DEX[abilityName]) {
+                        abilityData = { ...ABILITY_DEX[abilityName], id: abilityName };
+                    } else {
+                        // 如果資料庫沒有，抓取中文名（需額外API，這裡簡化直接用英文或通用處理）
+                        // 這裡為了效能，若不在表內則顯示英文首字大寫
+                        abilityData = { name: abilityName.charAt(0).toUpperCase() + abilityName.slice(1), id: abilityName, type: 'passive' };
+                    }
+                }
+
+                const shuffledMoves = pokemonData.moves.sort(() => 0.5 - Math.random());
+                const attacks = shuffledMoves.slice(0, 4).map(moveData => ({
+                    name: moveData.move.name, 
+                    url: moveData.move.url,
+                    damage: 0,
+                    type: 'normal',
+                    damageClass: 'physical'
+                }));
+                if (attacks.length === 0) attacks.push({name: 'Struggle', url: null, damage: 10, type: 'normal', damageClass: 'physical'});
+
+                const processedData = {
+                    id: pokemonId,
+                    name: name,
+                    hp: maxHp,
+                    maxHp: maxHp,
+                    types: types,
+                    ability: abilityData,
+                    attacks: attacks,
+                    sprite: pokemonData.sprites.other['official-artwork'].front_default,
+                };
+
+                pokemonDataCache.set(pokemonId, processedData);
+                return processedData;
+            } catch (error) {
+                console.error(error);
+                return null;
+            }
+        }
+
+        async function populateMoveDetails(pokemon) {
+            if (!pokemon.attacks || pokemon.attacks.length === 0) return;
+
+            const movePromises = pokemon.attacks.map(async (attack) => {
+                if (!attack.url) return { name: '掙扎', damage: 15, type: 'normal', damageClass: 'physical', effect: 'damage' };
+                
+                if (moveDataCache.has(attack.url)) {
+                    return moveDataCache.get(attack.url);
+                }
+
+                try {
+                    const res = await fetch(attack.url);
+                    if (!res.ok) throw new Error('Network response was not ok');
+                    const detail = await res.json();
+                    
+                    const zhNameEntry = detail.names.find(n => n.language.name === 'zh-Hant');
+                    const name = zhNameEntry ? zhNameEntry.name : (detail.name.charAt(0).toUpperCase() + detail.name.slice(1));
+                    const power = detail.power;
+                    const type = detail.type.name;
+                    const damageClass = detail.damage_class.name; 
+                    
+                    let damage = 0;
+                    let effect = 'damage';
+                    let statChange = null;
+
+                    if (damageClass === 'status') {
+                        const category = detail.meta ? detail.meta.category.name : '';
+                        if (category === 'heal') {
+                            effect = 'heal';
+                        } else if (detail.stat_changes && detail.stat_changes.length > 0) {
+                            const change = detail.stat_changes[0];
+                            statChange = {
+                                stat: change.stat.name,
+                                change: change.change,
+                                target: detail.target.name
+                            };
+                            effect = 'stat';
+                        } else {
+                            effect = 'status_other';
+                        }
+                    } else {
+                        damage = power ? Math.floor(power / 2) + 10 : 15; 
+                    }
+
+                    const moveData = { name, damage, type, damageClass, effect, statChange };
+                    moveDataCache.set(attack.url, moveData);
+                    return moveData;
+                } catch (e) {
+                    return { name: '撞擊', damage: 15, type: 'normal', damageClass: 'physical', effect: 'damage' };
+                }
+            });
+            
+            pokemon.attacks = await Promise.all(movePromises);
+        }
+        
+        function calculateEffectiveness(moveType, defenderTypes) {
+            if (moveType === 'status') return 1;
+            let multiplier = 1;
+            defenderTypes.forEach(defType => {
+                const chart = TYPE_CHART[defType];
+                if (!chart) return;
+                if (chart.weak.includes(moveType)) multiplier *= 2;
+                else if (chart.resist.includes(moveType)) multiplier *= 0.5;
+                else if (chart.immune.includes(moveType)) multiplier *= 0;
+            });
+            return multiplier;
+        }
+
+        async function init() {
+            refreshButton.disabled = true;
+            refreshButton.classList.add('opacity-50', 'cursor-not-allowed');
+
+            pokemonSelection.innerHTML = `<p class="text-2xl col-span-full text-center animate-pulse mt-10">正在連線至寶可夢圖鑑...</p>`;
+            
+            const randomIds = new Set();
+            while(randomIds.size < SELECTION_COUNT) {
+                randomIds.add(Math.ceil(Math.random() * POKEMON_COUNT));
+            }
+
+            const promises = Array.from(randomIds).map(id => fetchAndProcessPokemon(id));
+            const selectionData = (await Promise.all(promises)).filter(p => p);
+
+            pokemonSelection.innerHTML = '';
+            selectionData.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'bg-gray-700 rounded-lg p-4 hover:bg-gray-600 hover:scale-105 cursor-pointer transition transform duration-200 border border-gray-600 shadow-md flex flex-col items-center';
+                
+                const typeBadges = p.types.map(t => 
+                    `<span class="text-xs px-2 py-0.5 rounded-full type-${t} mr-1 border border-white/20">${TYPE_NAMES_ZH[t]}</span>`
+                ).join('');
+
+                card.innerHTML = `
+                    <img src="${p.sprite}" alt="${p.name}" class="h-24 w-24 object-contain drop-shadow-md">
+                    <p class="text-center font-bold mt-2 text-lg text-white">${p.name}</p>
+                    <div class="mt-1">${typeBadges}</div>
+                    <div class="mt-1 text-xs text-gray-300">特性: ${p.ability.name}</div>
+                `;
+                card.onclick = () => selectPokemon(p.id);
+                pokemonSelection.appendChild(card);
+            });
+            if (selectionData.length === 0) {
+                 pokemonSelection.innerHTML = `<p class="text-xl col-span-full text-center text-red-500">載入失敗，請檢查網路。</p>`;
+            }
+
+            refreshButton.disabled = false;
+            refreshButton.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        
+        async function selectPokemon(pokemonId) {
+            const data = pokemonDataCache.get(pokemonId);
+            playerPokemon = JSON.parse(JSON.stringify(data)); 
+            playerPokemon.isRaging = false;
+            playerPokemon.rageTurnsLeft = 0;
+            playerPokemon.rageUsedThisBattle = false;
+            playerPokemon.modifiers = { attack: 0, defense: 0, speed: 0 }; 
+            
+            startScreen.classList.add('hidden');
+            battleScreen.classList.remove('hidden');
+            
+            movesGrid.innerHTML = '<div class="col-span-2 text-center text-gray-400 mt-4">正在回憶招式...</div>';
+            displayMessage(`正在準備 ${playerPokemon.name} 的資料...`);
+            
+            await populateMoveDetails(playerPokemon);
+            await startGame();
+        }
+
+        async function startGame() {
+            isPlayerTurn = true;
+            wins = 0;
+            playerPokemon.hp = playerPokemon.maxHp;
+            playerPokemon.modifiers = { attack: 0, defense: 0, speed: 0 };
+            
+            await setupNextEnemy();
+            updateUI();
+            updateMoves();
+            updateWinsTracker();
+            
+            // 檢查玩家入場特性
+            checkEntryAbility(playerPokemon, enemyPokemon, true);
+            displayMessage(`就決定是你了，${playerPokemon.name}！`);
+        }
+        
+        async function setupNextEnemy() {
+            let enemyId;
+            do {
+                enemyId = Math.ceil(Math.random() * POKEMON_COUNT);
+            } while (enemyId === playerPokemon.id);
+            
+            enemyNameEl.textContent = "尋找對手中...";
+            enemySprite.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+            enemyTypesEl.innerHTML = "";
+            enemyAbilityEl.classList.add('hidden');
+
+            const enemyData = await fetchAndProcessPokemon(enemyId);
+            if(enemyData) {
+                enemyPokemon = JSON.parse(JSON.stringify(enemyData));
+                enemyPokemon.hp = enemyPokemon.maxHp;
+                enemyPokemon.modifiers = { attack: 0, defense: 0, speed: 0 };
+                await populateMoveDetails(enemyPokemon);
+                
+                // 檢查敵人入場特性
+                setTimeout(() => checkEntryAbility(enemyPokemon, playerPokemon, false), 500);
+            } else {
+                 setTimeout(setupNextEnemy, 1000);
+            }
+        }
+
+        function checkEntryAbility(user, target, isPlayer) {
+            const ability = user.ability;
+            if (ability.type === 'on_entry') {
+                const userSprite = isPlayer ? playerSprite : enemySprite;
+                const targetSprite = isPlayer ? enemySprite : playerSprite;
+                
+                setTimeout(() => {
+                    displayMessage(`${user.name} 的 ${ability.name}！`);
+                    userSprite.classList.add('ability-activate');
+                    setTimeout(() => userSprite.classList.remove('ability-activate'), 800);
+
+                    if (ability.effect === 'lower_attack') {
+                        target.modifiers.attack = Math.max(-6, target.modifiers.attack - 1);
+                        setTimeout(() => {
+                             displayMessage(`${target.name} 的攻擊被降低了！`);
+                             targetSprite.classList.add('debuff');
+                             setTimeout(() => targetSprite.classList.remove('debuff'), 1000);
+                             updateUI();
+                        }, 1000);
+                    }
+                }, 1000);
+            }
+        }
+
+        function renderTypes(element, types) {
+            element.innerHTML = types.map(t => 
+                `<span class="text-xs px-2 py-1 rounded shadow-sm type-${t} border border-white/20">${TYPE_NAMES_ZH[t]}</span>`
+            ).join('');
+        }
+
+        function renderStats(element, modifiers) {
+            let html = '';
+            if (modifiers.attack !== 0) {
+                const color = modifiers.attack > 0 ? 'text-red-400' : 'text-blue-400';
+                const arrow = modifiers.attack > 0 ? '↑' : '↓';
+                html += `<span class="${color} mr-2">攻${arrow}${Math.abs(modifiers.attack)}</span>`;
+            }
+            if (modifiers.defense !== 0) {
+                const color = modifiers.defense > 0 ? 'text-green-400' : 'text-blue-400';
+                const arrow = modifiers.defense > 0 ? '↑' : '↓';
+                html += `<span class="${color} mr-2">防${arrow}${Math.abs(modifiers.defense)}</span>`;
+            }
+            if (modifiers.speed !== 0) {
+                const color = modifiers.speed > 0 ? 'text-green-400' : 'text-blue-400';
+                const arrow = modifiers.speed > 0 ? '↑' : '↓';
+                html += `<span class="${color}">速${arrow}${Math.abs(modifiers.speed)}</span>`;
+            }
+            element.innerHTML = html;
+        }
+
+        function updateUI() {
+            if (playerPokemon) {
+                playerNameEl.textContent = playerPokemon.name;
+                playerSprite.src = playerPokemon.sprite;
+                playerHpText.textContent = `${Math.max(0, playerPokemon.hp)} / ${playerPokemon.maxHp}`;
+                updateHpBar(playerHpBar, playerPokemon.hp, playerPokemon.maxHp);
+                playerSprite.classList.toggle('raging', playerPokemon.isRaging);
+                renderTypes(playerTypesEl, playerPokemon.types);
+                renderStats(playerStatsEl, playerPokemon.modifiers);
+                
+                playerAbilityEl.textContent = playerPokemon.ability.name;
+                playerAbilityEl.classList.remove('hidden');
+                playerAbilityEl.title = playerPokemon.ability.desc || '';
+            }
+
+            if (enemyPokemon && enemyPokemon.name) {
+                enemyNameEl.textContent = enemyPokemon.name;
+                enemySprite.src = enemyPokemon.sprite;
+                updateHpBar(enemyHpBar, enemyPokemon.hp, enemyPokemon.maxHp);
+                renderTypes(enemyTypesEl, enemyPokemon.types);
+                renderStats(enemyStatsEl, enemyPokemon.modifiers);
+                
+                enemyAbilityEl.textContent = enemyPokemon.ability.name;
+                enemyAbilityEl.classList.remove('hidden');
+                enemyAbilityEl.title = enemyPokemon.ability.desc || '';
+            }
+        }
+        
+        function updateHpBar(barElement, currentHp, maxHp) {
+            const percentage = Math.max(0, (currentHp / maxHp) * 100);
+            barElement.style.width = `${percentage}%`;
+
+            barElement.classList.remove('hp-high', 'hp-medium', 'hp-low');
+            if (percentage > 50) barElement.classList.add('hp-high');
+            else if (percentage > 20) barElement.classList.add('hp-medium');
+            else barElement.classList.add('hp-low');
+        }
+        
+        function updateMoves() {
+            movesGrid.innerHTML = '';
+            playerPokemon.attacks.forEach(attack => {
+                const moveButton = document.createElement('button');
+                const catClass = `cat-${attack.damageClass}`;
+                const catText = attack.damageClass === 'physical' ? '物理' : (attack.damageClass === 'special' ? '特殊' : '變化');
+                
+                moveButton.className = `move-btn bg-gray-600 font-bold py-2 px-2 rounded-lg text-md transition duration-200 disabled:opacity-50 hover:brightness-110 border-b-4 border-gray-800 active:border-b-0 active:translate-y-1 relative overflow-hidden`;
+                
+                if (attack.damageClass !== 'status') {
+                     moveButton.classList.add(`type-${attack.type}`);
+                     moveButton.style.borderColor = 'rgba(0,0,0,0.2)';
+                } else {
+                     moveButton.classList.add('bg-gray-500');
+                }
+
+                moveButton.innerHTML = `
+                    <div class="flex flex-col items-start w-full">
+                        <div class="flex justify-between w-full items-center">
+                            <span>${attack.name}</span>
+                            <span class="cat-badge ${catClass}">${catText}</span>
+                        </div>
+                        <span class="text-xs opacity-80 mt-1">${attack.damageClass === 'status' ? '---' : TYPE_NAMES_ZH[attack.type]}</span>
+                    </div>
+                `;
+                moveButton.onclick = () => performTurn(attack, playerPokemon, enemyPokemon, true);
+                movesGrid.appendChild(moveButton);
+            });
+        }
+
+        function updateWinsTracker() {
+            winsTracker.textContent = `勝利: ${wins}`;
+        }
+        
+        function displayMessage(message) {
+            clearInterval(typingInterval);
+            messageLog.innerHTML = message;
+        }
+
+        // --- 核心戰鬥邏輯 ---
+        function getStatMultiplier(stage) {
+            if (stage >= 0) return (2 + stage) / 2;
+            else return 2 / (2 + Math.abs(stage));
+        }
+
+        function performTurn(attack, attacker, defender, isPlayer) {
+            if (isPlayer) {
+                if (!isPlayerTurn) return;
+                isPlayerTurn = false;
+                toggleMoveButtons(true);
+            }
+
+            const attackerName = attacker.name;
+            const defenderName = defender.name;
+            const sprite = isPlayer ? playerSprite : enemySprite;
+            const targetSprite = isPlayer ? enemySprite : playerSprite;
+
+            let message = `${attackerName} 使用了 ${attack.name}！`;
+            displayMessage(message);
+
+            if (attack.damageClass === 'status') {
+                setTimeout(() => {
+                    handleStatusMove(attack, attacker, defender, sprite, targetSprite);
+                    setTimeout(() => checkBattleEnd(isPlayer ? false : true), 1500);
+                }, 1000);
+            } else {
+                sprite.classList.add('attack');
+                
+                let damage = attack.damage;
+                const attackerAbility = attacker.ability;
+                const defenderAbility = defender.ability;
+
+                // 檢查免疫特性 (引火/飄浮)
+                let isImmune = false;
+                if (defenderAbility.type === 'immunity' && defenderAbility.elem === attack.type) {
+                     isImmune = true;
+                } else if (defenderAbility.type === 'immunity_buff' && defenderAbility.elem === attack.type) {
+                     isImmune = true;
+                     // 引火提升攻擊
+                     if (defender.modifiers[defenderAbility.stat] < 6) {
+                         defender.modifiers[defenderAbility.stat]++;
+                         setTimeout(() => {
+                            displayMessage(`${defenderName} 的 ${defenderAbility.name} 發動了！攻擊提升！`);
+                            targetSprite.classList.add('ability-activate');
+                            setTimeout(() => targetSprite.classList.remove('ability-activate'), 800);
+                            updateUI();
+                         }, 800);
+                     }
+                }
+
+                if (isImmune) {
+                    setTimeout(() => {
+                        sprite.classList.remove('attack');
+                        displayMessage(`${defenderName} 的 ${defenderAbility.name} 讓攻擊無效了！`);
+                        setTimeout(() => checkBattleEnd(isPlayer ? false : true), 1500);
+                    }, 600);
+                    return;
+                }
+                
+                // 屬性加成 (STAB)
+                if (attacker.types.includes(attack.type)) damage *= 1.5;
+                
+                // 屬性相剋
+                const typeMultiplier = calculateEffectiveness(attack.type, defender.types);
+                damage *= typeMultiplier;
+                
+                // 能力階級修正
+                const atkMult = getStatMultiplier(attacker.modifiers.attack);
+                const defMult = getStatMultiplier(defender.modifiers.defense);
+                damage = damage * (atkMult / defMult);
+
+                // 特性加成 (茂盛/猛火/激流/蟲之預感)
+                if (attackerAbility.type === 'pinch_boost' && attackerAbility.elem === attack.type) {
+                    if (attacker.hp <= attacker.maxHp / 3) {
+                        damage *= 1.5;
+                        setTimeout(() => {
+                            displayMessage(`${attackerName} 的 ${attackerAbility.name} 增強了招式！`);
+                            sprite.classList.add('ability-activate');
+                            setTimeout(() => sprite.classList.remove('ability-activate'), 500);
+                        }, 200);
+                    }
+                }
+                // 特性加成 (毅力 - 簡化版直接加攻)
+                if (attackerAbility.type === 'passive_buff' && attackerAbility.name === '毅力') {
+                    damage *= 1.2;
+                }
+
+                // 暴怒修正 (僅玩家)
+                if (isPlayer && playerPokemon.isRaging) {
+                    damage = Math.floor(damage * 1.5);
+                    playerPokemon.rageTurnsLeft--;
+                }
+
+                damage = Math.floor(damage * (Math.random() * 0.15 + 0.85));
+                if (damage < 1) damage = 1;
+
+                setTimeout(() => {
+                    sprite.classList.remove('attack');
+                    targetSprite.classList.add('hit');
+                    defender.hp = Math.max(0, Math.floor(defender.hp - damage));
+                    updateUI();
+                    setTimeout(() => targetSprite.classList.remove('hit'), 300);
+
+                    // 檢查接觸類特性 (靜電/孢子)
+                    // 簡化：假設所有非遠程招式都算接觸，這裡暫時將所有攻擊招式視為接觸
+                    if (defenderAbility.type === 'on_hit') {
+                        if (Math.random() < 0.3) { // 30% 機率
+                            setTimeout(() => {
+                                displayMessage(`${defenderName} 的 ${defenderAbility.name} 發動了！`);
+                                targetSprite.classList.add('ability-activate');
+                                setTimeout(() => targetSprite.classList.remove('ability-activate'), 800);
+                                
+                                if (defenderAbility.effect === 'lower_speed') {
+                                    attacker.modifiers.speed = Math.max(-6, attacker.modifiers.speed - 1);
+                                    displayMessage(`${attackerName} 的速度降低了！`);
+                                    sprite.classList.add('debuff');
+                                } else if (defenderAbility.effect === 'lower_attack') {
+                                    attacker.modifiers.attack = Math.max(-6, attacker.modifiers.attack - 1);
+                                    displayMessage(`${attackerName} 的攻擊降低了！`);
+                                    sprite.classList.add('debuff');
+                                }
+                                setTimeout(() => sprite.classList.remove('debuff'), 800);
+                                updateUI();
+                            }, 500);
+                        }
+                    }
+
+                    setTimeout(() => {
+                        let resultMsg = "";
+                        if (typeMultiplier > 1) resultMsg = "<br><span class='text-red-400'>效果絕佳！</span>";
+                        else if (typeMultiplier === 0) resultMsg = "<br><span class='text-gray-400'>似乎沒有效果...</span>";
+                        else if (typeMultiplier < 1) resultMsg = "<br><span class='text-blue-400'>效果不好...</span>";
+                        
+                        if (isPlayer && playerPokemon.isRaging) resultMsg += " <span class='text-red-500'>[暴怒]</span>";
+
+                        displayMessage(`${attackerName} 造成了 ${Math.floor(damage)} 點傷害！${resultMsg}`);
+                        setTimeout(() => checkBattleEnd(isPlayer ? false : true), 1500);
+                    }, 800);
+                }, 600);
+            }
+        }
+
+        function handleStatusMove(attack, attacker, defender, attackerSprite, defenderSprite) {
+            let msg = "";
+            
+            if (attack.effect === 'heal') {
+                const heal = Math.floor(attacker.maxHp * 0.5);
+                attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal);
+                msg = `${attacker.name} 恢復了體力！`;
+                attackerSprite.classList.add('buff');
+                setTimeout(() => attackerSprite.classList.remove('buff'), 1000);
+            } 
+            else if (attack.effect === 'stat') {
+                const change = attack.statChange;
+                let statName = change.stat;
+                if(statName === 'special-attack') statName = 'attack'; // 簡化
+                if(statName === 'special-defense') statName = 'defense';
+                if(statName === 'accuracy' || statName === 'evasion') statName = null; // 暫不實作
+
+                if (statName && attacker.modifiers.hasOwnProperty(statName)) {
+                     const targetObj = change.target === 'user' ? attacker : defender;
+                     const spriteObj = change.target === 'user' ? attackerSprite : defenderSprite;
+                     
+                     // 檢查特性 (銳利目光-防降命中, 但這裡沒實作命中所以暫略)
+                     
+                     let newVal = targetObj.modifiers[statName] + change.change;
+                     if(newVal > 6) newVal = 6;
+                     if(newVal < -6) newVal = -6;
+                     
+                     targetObj.modifiers[statName] = newVal;
+                     
+                     const statTextMap = { 'attack': '攻擊', 'defense': '防禦', 'speed': '速度' };
+                     const statText = statTextMap[statName] || statName;
+                     const changeText = change.change > 0 ? '提升' : '降低';
+                     
+                     msg = `${targetObj.name} 的${statText}${changeText}了！`;
+                     spriteObj.classList.add(change.change > 0 ? 'buff' : 'debuff');
+                     setTimeout(() => spriteObj.classList.remove(change.change > 0 ? 'buff' : 'debuff'), 1000);
+                } else {
+                     msg = "但是什麼事也沒有發生！";
+                }
+            }
+            else {
+                 msg = "但是招式失敗了！";
+            }
+            
+            updateUI();
+            displayMessage(msg);
+        }
+
+        function checkBattleEnd(isEnemyTurnFinished) {
+            if (enemyPokemon.hp <= 0) {
+                displayMessage(`${enemyPokemon.name} 倒下了！`);
+                wins++;
+                updateWinsTracker();
+                
+                const healAmount = Math.floor(playerPokemon.maxHp * 0.3);
+                playerPokemon.hp = Math.min(playerPokemon.maxHp, playerPokemon.hp + healAmount);
+                playerPokemon.rageUsedThisBattle = false;
+                if (playerPokemon.isRaging) endRageEvolution(false);
+                
+                setTimeout(async () => {
+                    displayMessage(`勝利！恢復了少量體力。`);
+                    setTimeout(async () => {
+                        displayMessage(`新的挑戰者出現了！`);
+                        await setupNextEnemy();
+                        updateUI();
+                        isPlayerTurn = true;
+                        toggleMoveButtons(false);
+                    }, 1500);
+                }, 1500);
+            } else if (playerPokemon.hp <= 0) {
+                displayMessage(`${playerPokemon.name} 倒下了！`);
+                setTimeout(showGameOverScreen, 2000);
+            } else {
+                if (!isEnemyTurnFinished) {
+                    setTimeout(() => {
+                        const randomAttack = enemyPokemon.attacks[Math.floor(Math.random() * enemyPokemon.attacks.length)];
+                        performTurn(randomAttack, enemyPokemon, playerPokemon, false);
+                    }, 1000);
+                } else {
+                    const rageThreshold = playerPokemon.maxHp * 0.25;
+                    if (playerPokemon.hp > 0 && playerPokemon.hp <= rageThreshold && !playerPokemon.isRaging && !playerPokemon.rageUsedThisBattle) {
+                        triggerRageEvolution();
+                        setTimeout(() => {
+                             isPlayerTurn = true;
+                             toggleMoveButtons(false);
+                             displayMessage('等待您的指令！');
+                        }, 2500);
+                    } else {
+                        isPlayerTurn = true;
+                        toggleMoveButtons(false);
+                        displayMessage('等待您的指令！');
+                    }
+                }
+            }
+        }
+
+        function triggerRageEvolution() {
+            playerPokemon.isRaging = true;
+            playerPokemon.rageUsedThisBattle = true;
+            playerPokemon.rageTurnsLeft = 3;
+            playerSprite.classList.add('raging');
+            displayMessage(`${playerPokemon.name} 陷入了暴怒！<br>攻擊力大幅提升！`);
+        }
+
+        function endRageEvolution(showMessage = true) {
+            playerPokemon.isRaging = false;
+            playerSprite.classList.remove('raging');
+            if(showMessage) displayMessage(`${playerPokemon.name} 的怒氣平息了。`);
+        }
+        
+        function toggleMoveButtons(disabled) {
+            movesGrid.querySelectorAll('button').forEach(button => button.disabled = disabled);
+        }
+
+        function showGameOverScreen() {
+            battleScreen.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            if (wins > 0) {
+                endMessage.textContent = `你擊敗了 ${wins} 位對手！`;
+                endMessage.className = "text-5xl font-black text-yellow-400 mb-6 drop-shadow-md";
+            } else {
+                endMessage.textContent = '再接再厲...';
+                 endMessage.className = "text-5xl font-black text-red-500 mb-6 drop-shadow-md";
+            }
+        }
+        
+        restartButton.addEventListener('click', () => {
+             endScreen.classList.add('hidden');
+             startScreen.classList.remove('hidden');
+             init();
+        });
+
+        refreshButton.addEventListener('click', () => {
+            init();
+        });
+
+        init();
+    </script>
+</body>
+</html>
